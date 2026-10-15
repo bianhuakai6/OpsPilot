@@ -38,6 +38,30 @@
     .capacity { width:180px; height:8px; background:#e8edf0; border-radius:4px; overflow:hidden; }
     .capacity span { display:block; height:100%; background:var(--blue); }
     .empty { color:var(--muted); }
+    .agent-panel { border-left:4px solid var(--blue); }
+    .agent-header { display:flex; justify-content:space-between; align-items:flex-start; gap:18px; }
+    .agent-header h2 { margin:2px 0 4px; }
+    .agent-header p { margin:0; color:var(--muted); }
+    .agent-status { display:inline-flex; align-items:center; gap:7px; font-weight:700; white-space:nowrap; }
+    .agent-status.ready .dot { background:var(--green); }
+    .agent-status.warn .dot { background:var(--amber); }
+    .agent-status.bad .dot { background:var(--red); }
+    .agent-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-top:16px; }
+    .agent-card { min-width:0; padding:12px; border:1px solid var(--line); border-radius:4px; }
+    .agent-card strong { display:block; margin-top:4px; overflow-wrap:anywhere; }
+    .agent-note { margin:14px 0 0; padding:9px 11px; background:#f5f8fa; color:var(--muted); font-size:12px; }
+    .agent-analysis { padding:12px 0; border-top:1px solid var(--line); }
+    .agent-analysis:first-child { margin-top:12px; }
+    .agent-analysis h3 { margin:0; font-size:14px; }
+    .agent-analysis ul { margin:8px 0 0; padding-left:20px; }
+    .agent-analysis-result { margin-top:10px; padding:10px 12px; background:#f7fafc; border-left:3px solid var(--blue); }
+    .agent-analysis-result .label { margin-top:8px; }
+    .agent-button { padding:7px 11px; font-size:12px; white-space:nowrap; }
+    .agent-button:disabled { background:#aeb8bf; }
+    .risk-high { color:var(--red); font-weight:700; }
+    .risk-medium { color:var(--amber); font-weight:700; }
+    .risk-low { color:var(--green); font-weight:700; }
+    @media (max-width:800px) { .agent-header { display:block; } .agent-status { margin-top:10px; } .agent-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } }
     @media (max-width:800px) { header { display:block; } .updated { margin-top:12px; } .grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .inspection { grid-template-columns:1fr; } }
   </style>
 </head>
@@ -56,6 +80,22 @@
     </div>
     <section><h2>在线资源</h2><div class="panel" id="activity"><span class="empty">加载中...</span></div></section>
     <section><h2>SLO 可靠性基线</h2><div class="panel" id="slo"><span class="empty">加载中...</span></div></section>
+    <section aria-labelledby="agent-title">
+      <div class="panel agent-panel">
+        <div class="agent-header">
+          <div><h2 id="agent-title">Agent 辅助运维</h2><p id="agent-summary">读取巡检上下文，生成根因候选和核查建议；不执行命令。</p></div>
+          <div class="agent-status" id="agent-status"><i class="dot"></i><span>读取中</span></div>
+        </div>
+        <div class="agent-kpis">
+          <div class="agent-card"><div class="label">模型</div><strong id="agent-model">--</strong></div>
+          <div class="agent-card"><div class="label">只读工具</div><strong id="agent-tools">--</strong></div>
+          <div class="agent-card"><div class="label">开放告警</div><strong id="agent-open-alerts">--</strong></div>
+          <div class="agent-card"><div class="label">审批边界</div><strong id="agent-approval">人工确认</strong></div>
+        </div>
+        <div class="agent-note" id="agent-boundary">Agent 只读取告警、巡检、SLO 和发布元数据；不会执行 Shell、修改服务状态或自动修复。</div>
+        <div id="agent-analysis-list"><span class="empty">等待巡检告警</span></div>
+      </div>
+    </section>
     <section><h2>巡检关联告警</h2><div class="panel" id="alerts"><span class="empty">加载中...</span></div></section>
     <section><h2>最近一次巡检</h2><div class="panel"><div class="inspection" id="checks"><span class="empty">加载中...</span></div></div></section>
     <section><h2>巡检历史</h2><div class="panel" id="history"><span class="empty">加载中...</span></div></section>
@@ -65,6 +105,49 @@
     const escapeHtml = (value) => String(value).replace(/[&<>\"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[char]));
     const setStatus = (id, text, kind) => { const el=$(id); el.className=`value status ${kind||''}`; el.innerHTML=`<i class="dot"></i>${text}`; };
     async function json(url, options) { const response=await fetch(url, options); if(!response.ok) throw new Error(`${response.status}`); return response.json(); }
+    let agentStatus = null;
+    function renderAgentStatus(data) {
+      agentStatus = data;
+      const status = $('agent-status');
+      const configured = data.configured === true;
+      status.className = `agent-status ${configured ? 'ready' : 'warn'}`;
+      status.querySelector('span').textContent = configured ? '模型已配置' : '等待配置 API Key';
+      $('agent-model').textContent = `${data.model} · ${data.protocol}`;
+      $('agent-tools').textContent = `${data.tool_count} 个白名单工具`;
+      $('agent-open-alerts').textContent = `${data.open_alert_count} 条`;
+      $('agent-summary').textContent = configured
+        ? '模型入口已配置；遇到开放告警时可生成结构化分析，结果仍需人工确认。'
+        : 'Agent 入口已启用，但本机没有配置模型 API Key；巡检和只读 Runbook 仍可正常使用。';
+    }
+    function analysisList(values) {
+      return values.map(value => `<li>${escapeHtml(typeof value === 'string' ? value : JSON.stringify(value))}</li>`).join('');
+    }
+    function renderAgentAlerts(active) {
+      if (!active.length) {
+        $('agent-analysis-list').innerHTML = '<span class="empty">当前没有待分析告警，Agent 等待巡检事件。</span>';
+        return;
+      }
+      const canAnalyze = agentStatus?.configured === true;
+      $('agent-analysis-list').innerHTML = active.map((item, index) => {
+        const resultId = `agent-result-${index}`;
+        return `<article class="agent-analysis"><div class="activity-row"><div><h3>${escapeHtml(item.check_id)} · ${escapeHtml(item.severity)}</h3><div class="label">连续观测 ${escapeHtml(item.occurrences)} 次 · ${escapeHtml(item.evidence)}</div></div><button class="agent-button agent-analyze" type="button" data-alert-id="${escapeHtml(item.alert_id)}" data-result-id="${resultId}" ${canAnalyze ? '' : 'disabled'}>${canAnalyze ? 'AI 分析' : '需配置模型'}</button></div><div class="agent-analysis-result" id="${resultId}"><span class="empty">${canAnalyze ? '点击“AI 分析”查看根因候选、证据和核查步骤。' : '配置模型 API Key 后可在此分析告警。'}</span></div></article>`;
+      }).join('');
+      document.querySelectorAll('.agent-analyze').forEach(button => button.addEventListener('click', () => analyzeAlert(button.dataset.alertId, $(button.dataset.resultId), button)));
+    }
+    async function analyzeAlert(alertId, target, button) {
+      button.disabled = true;
+      target.innerHTML = '<span class="empty">Agent 正在读取告警上下文并请求模型...</span>';
+      try {
+        const data = await json(`/api/v1/agent/analyze/${encodeURIComponent(alertId)}`, { method:'POST' });
+        const analysis = data.analysis;
+        const riskClass = `risk-${escapeHtml(analysis.risk_level)}`;
+        target.innerHTML = `<div><strong>分析完成</strong> · <span class="${riskClass}">风险 ${escapeHtml(analysis.risk_level)}</span> · 需要人工审批</div><div class="label">根因候选</div><ul>${analysisList(analysis.root_cause_candidates)}</ul><div class="label">证据</div><ul>${analysisList(analysis.evidence)}</ul><div class="label">推荐核查</div><ul>${analysisList(analysis.recommended_checks)}</ul><div class="label">审计 ID：${escapeHtml(data.audit_id)}</div>`;
+      } catch (error) {
+        target.innerHTML = `<span class="empty">分析暂不可用：${escapeHtml(error.message)}。请保留告警证据并人工核查。</span>`;
+      } finally {
+        button.disabled = false;
+      }
+    }
     function renderChecks(report) {
       $('checks').innerHTML = report.checks.map(check => `<article class="check ${check.status==='fail'?'bad':check.status==='skipped'?'warn':''}"><div class="label">${check.check_id}</div><strong>${check.status.toUpperCase()} · ${check.severity}</strong><div class="evidence">${check.evidence}</div><div class="recommendation">${check.recommendation}</div></article>`).join('');
       const byId=Object.fromEntries(report.checks.map(item=>[item.check_id,item]));
@@ -85,7 +168,7 @@
     async function renderAlerts() {
       const data=await json('/api/v1/alerts');
       const active=data.items.filter(item=>item.status==='open');
-      if (!active.length) { $('alerts').innerHTML='<span class="empty">当前没有待处理告警</span>'; return; }
+      if (!active.length) { $('alerts').innerHTML='<span class="empty">当前没有待处理告警</span>'; renderAgentAlerts(active); return; }
       const recommendations=await Promise.all(active.map(async item=>{
         try { return await json(`/api/v1/alerts/${encodeURIComponent(item.alert_id)}/runbook`); }
         catch(error) { return {error:error.message}; }
@@ -97,13 +180,16 @@
         const title=runbook ? ` · ${escapeHtml(runbook.title)}` : '';
         return `<article style="padding:10px 0;border-bottom:1px solid #e8edf0"><div class="activity-row"><span><strong>${escapeHtml(item.check_id)}</strong><div class="label">${escapeHtml(item.severity)} · 连续观测 ${escapeHtml(item.occurrences)} 次${title}</div><div>${escapeHtml(item.evidence)}</div></span><span class="label">${escapeHtml(item.status)}</span></div>${steps}${runbook?'<div class="recommendation">恢复动作需要人工确认；平台没有执行命令。</div>':''}</article>`;
       }).join('');
+      renderAgentAlerts(active);
     }
     async function refresh() {
       setStatus('liveness','检查中',''); setStatus('readiness','检查中','');
       try { await json('/healthz'); setStatus('liveness','正常','ok'); } catch { setStatus('liveness','异常','bad'); }
       try { await json('/readyz'); setStatus('readiness','正常','ok'); } catch { setStatus('readiness','异常','bad'); }
       try { const activity=await json('/api/v1/activities/activity-001'); const used=activity.capacity-activity.remaining_capacity; $('activity').innerHTML=`<div class="activity-row"><div><strong>${activity.name}</strong><div class="label">${activity.activity_id} · ${activity.status}</div></div><div><strong>${activity.remaining_capacity} / ${activity.capacity}</strong><div class="capacity"><span style="width:${Math.min(100,used/activity.capacity*100)}%"></span></div></div></div>`; } catch { $('activity').innerHTML='<span class="empty">资源数据暂不可用</span>'; }
+      try { renderAgentStatus(await json('/api/v1/agent/status')); } catch { $('agent-status').className='agent-status bad'; $('agent-status').querySelector('span').textContent='状态不可用'; $('agent-summary').textContent='Agent 状态读取失败，请查看服务日志；现有巡检仍可继续使用。'; }
       try { const report=await json('/api/v1/inspections/run',{method:'POST'}); renderChecks(report); await renderHistory(); await renderAlerts(); } catch { $('checks').innerHTML='<span class="empty">巡检请求失败，请查看服务日志</span>'; }
+      try { renderAgentStatus(await json('/api/v1/agent/status')); } catch { /* 首次状态已经给出错误提示 */ }
       try { await renderSlo(); } catch { $('slo').innerHTML='<span class="empty">SLO 数据暂不可用</span>'; }
     }
     $('inspect').addEventListener('click', refresh); refresh();

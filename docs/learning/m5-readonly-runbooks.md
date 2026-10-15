@@ -55,10 +55,16 @@ API Key 只放在本机 `.env`，该文件已被 Git 忽略；`.env.example` 只
 
 分析结果还会产生只读审计元数据，可通过 `GET /api/v1/agent/audit` 查看。记录包含告警 ID、模型、状态、时间、失败原因和审计 ID，不保存 API Key、完整提示词或完整模型原文；当前审计存于进程内存，重启后清空。质量检查要求根因候选、证据、核查步骤均为非空列表，风险等级只能是 `low/medium/high/critical`。
 
+## 控制台 Agent 入口
+
+此前模型能力只有接口入口，直接打开 `/dashboard` 看不到 AI 是正常现象：页面只能展示巡检和 Runbook。现在主页增加了“Agent 辅助运维”区域，并通过 `GET /api/v1/agent/status` 展示不含密钥的安全摘要：模型名称和 Responses 协议、白名单工具数量、开放告警数以及人工审批边界。
+
+当巡检产生开放告警时，区域内会出现“AI 分析”按钮。点击后页面调用 `POST /api/v1/agent/analyze/{alert_id}`，把结构化结果渲染为根因候选、证据、推荐核查和风险等级，并展示审计 ID。按钮不会执行 Runbook 中的命令；分析结果也不等于已确认根因。未配置 `OPSPILOT_MODEL_API_KEY` 时按钮保持禁用并说明原因，健康检查、巡检和只读 Runbook 不受影响。
+
 ## 如何验证
 
 - 自动测试：`python -m pytest -q`，覆盖字段边界、精确匹配、无匹配响应和“永不执行”声明。
-- 浏览器：打开 `/dashboard`，有 Redis/MySQL 告警时查看建议步骤；其它告警仍应显示，但显示无匹配提示。
+- 浏览器：打开 `/dashboard`，先确认“Agent 辅助运维”区域显示模型和工具摘要；有 Redis/MySQL 告警时点击“AI 分析”，查看结构化结果和审计 ID。未配置 API Key 时应明确显示等待配置，而不是假装分析成功。
 - 故障演练：停止 Redis 后运行一次巡检，确认产生 open 告警并能看到 Redis Runbook；启动 Redis 后再次巡检，确认原告警 resolved。
 
 ## 面试时怎么解释

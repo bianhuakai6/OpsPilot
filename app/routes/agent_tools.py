@@ -2,9 +2,30 @@ from fastapi import APIRouter, HTTPException, Query
 
 from app.agent_tools import call_tool, list_tools
 from app.agent_audit import agent_audit_store
+from app.alerting import alert_event_store
+from app.config import Settings
 
 
 router = APIRouter(prefix="/api/v1/agent", tags=["agent-tools"])
+
+
+# 返回控制台所需的 Agent 能力摘要；不执行外部模型请求，也不暴露 API Key。
+@router.get("/status")
+def agent_status() -> dict[str, object]:
+    settings = Settings.from_env()
+    open_alerts = alert_event_store.list_events(include_resolved=False)
+    return {
+        "configured": bool(settings.model_api_key.strip()),
+        "model": settings.model_name,
+        "protocol": "responses",
+        "tool_count": len(list_tools()),
+        "open_alert_count": len(open_alerts),
+        "boundary": {
+            "read_only": True,
+            "arbitrary_command_execution": False,
+            "human_approval": True,
+        },
+    }
 
 
 # 暴露工具契约和固定只读调用入口，不提供任意 Shell 或 URL 执行能力。

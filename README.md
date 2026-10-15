@@ -1,7 +1,7 @@
 # OpsPilot
 
 本地容器化一键启动：安装并启动 Docker Desktop 后，双击 `start-container.bat`。它会在容器内运行测试、构建镜像并启动 API、MySQL、Redis；不要求本机安装 Python。启动后访问 `http://127.0.0.1:8000/dashboard`。原生开发模式仍可双击 `start-project.bat`，但需要本机 Python 环境。详细说明见 [本地启动说明](docs/learning/local-startup.md)。
-运维控制台：访问 `http://127.0.0.1:8000/dashboard`，页面会读取健康检查、依赖状态、活动容量和自动巡检结果。
+运维控制台：访问 `http://127.0.0.1:8000/dashboard`，页面会读取健康检查、依赖状态、活动容量、自动巡检结果，并展示 Agent 配置状态和告警分析入口。
 
 MySQL 基础设施：Docker Engine 可用后运行 `powershell -File .\scripts\mysql.ps1 -Action up`，查看状态运行 `-Action status`。
 
@@ -23,7 +23,7 @@ MySQL 基础设施：Docker Engine 可用后运行 `powershell -File .\scripts\m
 
 **M5：Agent 辅助运维（进行中）**
 
-M1-M4 已完成本地阶段验收。M5 当前先实现只读 Runbook 推荐：将 Redis/MySQL 巡检告警精确关联到结构化排障步骤，供控制台展示；当前不调用大模型、不执行命令，告警仍保存在 API 进程内存。
+M1-M4 已完成本地阶段验收。M5 已完成只读 Runbook、受限工具目录、Responses 模型分析接口和主页 Agent 入口；模型只生成结构化根因候选与核查建议，不执行命令，告警和审计仍保存在 API 进程内存。
 
 ## 文档入口
 
@@ -54,4 +54,4 @@ M1-M4 已完成本地阶段验收。M5 当前先实现只读 Runbook 推荐：�
 
 ## 下一步
 
-下一步继续 M5：逐步为 Agent 提供受限的告警、日志、指标和发布上下文查询能力，并保留人工确认与审计边界。环境基线见 [learning-baseline.md](learning-baseline.md)。
+下一步继续 M5：完善分析质量评估、人工审批记录、审计持久化和恢复后验证，并保留人工确认与审计边界。环境基线见 [learning-baseline.md](learning-baseline.md)。

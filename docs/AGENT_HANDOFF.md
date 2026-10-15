@@ -71,9 +71,9 @@ docker compose -f docker-compose.yml -f docker-compose.release.yml down
 
 ## 当前实现范围与下一阶段
 
-M1-M4 已完成本地阶段验收，详见 `DEVELOPMENT_PLAN.md`、`docs/learning/m4-acceptance.md` 和 `docs/incidents/`。当前进入 M5（Agent 辅助运维），第一块只读能力已将 Redis/MySQL 告警精确关联到结构化 Runbook，并在控制台展示核查步骤。该能力不调用大模型、不执行命令；告警事件仍驻留 API 进程内存。学习说明见 `docs/learning/m5-readonly-runbooks.md`。
+M1-M4 已完成本地阶段验收，详见 `DEVELOPMENT_PLAN.md`、`docs/learning/m4-acceptance.md` 和 `docs/incidents/`。当前进入 M5（Agent 辅助运维），已完成 Redis/MySQL 告警到结构化 Runbook 的关联、受限只读工具、Responses 模型分析入口和主页 Agent 区域。主页可展示模型配置状态，并在开放告警时提供“AI 分析”入口；模型只生成结构化建议，不执行命令，告警和审计事件仍驻留 API 进程内存。学习说明见 `docs/learning/m5-readonly-runbooks.md`。
 
-M5 后续按小步推进：增加经筛选的日志、指标和发布上下文查询；再实现可验证的根因候选与建议评估；最后完善人工审批、操作审计和恢复后指标验证。至少两类故障通过演练前，不宣称 M5 完成。云环境、Kubernetes 和自主执行运维命令仍不在当前本地阶段范围。
+M5 后续按小步推进：完善分析质量评估、人工审批记录、审计持久化和恢复后指标验证，并继续验证至少两类故障。当前页面入口不代表 M5 已完成全部目标；云环境、Kubernetes 和自主执行运维命令仍不在当前本地阶段范围。
 
 ## 新 Agent 接手流程
 

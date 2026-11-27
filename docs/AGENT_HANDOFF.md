@@ -1,6 +1,6 @@
 # OpsPilot Agent 交接说明
 
-> 记录日期：2026-10-13。本文中的 Git 同步状态和容器状态可能随后变化；接手前请以 `git status -sb`、`git log` 和 Docker 实际状态为准。
+> 本文保留运行边界和历史验收背景。新设备首次接手请先读 [START_HERE.md](START_HERE.md)，再以 `git status -sb`、`git log` 和 Docker 实际状态为准。
 
 ## 项目目标与协作方式
 
@@ -18,6 +18,7 @@ OpsPilot 是一个面向 SRE / 平台运维 / 云计算学习与演示的本地�
 
 - 仓库：`https://github.com/bianhuakai6/OpsPilot.git`
 - 分支：`main`
+- 当前交接基线：远程 `main` 必须包含“主页 Agent 辅助运维入口”提交；接手时以远程最新提交为准，不依赖本文件中的旧镜像标签。
 - 接手时请检查本地 `main` 是否领先 `origin/main`；未推送的提交不会自动出现在另一台设备。
 - 开始操作前检查工作区，保留任何已有改动。
 - 最近一组工作：容器化一键启动、容器内测试、临时测试镜像清理保护、压力测试时长/日志开销修正，以及本机 JSONL 发布记录。

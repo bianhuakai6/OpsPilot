@@ -3,6 +3,8 @@
 本地容器化一键启动：安装并启动 Docker Desktop 后，双击 `start-container.bat`。它会在容器内运行测试、构建镜像并启动 API、MySQL、Redis；不要求本机安装 Python。启动后访问 `http://127.0.0.1:8000/dashboard`。原生开发模式仍可双击 `start-project.bat`，但需要本机 Python 环境。详细说明见 [本地启动说明](docs/learning/local-startup.md)。
 运维控制台：访问 `http://127.0.0.1:8000/dashboard`，页面会读取健康检查、依赖状态、活动容量、自动巡检结果，并展示 Agent 配置状态和告警分析入口。
 
+在另一台电脑或交给新的 Agent 接手时，先阅读 [新设备接手入口](docs/START_HERE.md)。它说明启动顺序、密钥边界、验收标准和当前 M5 推荐推进顺序。
+
 MySQL 基础设施：Docker Engine 可用后运行 `powershell -File .\scripts\mysql.ps1 -Action up`，查看状态运行 `-Action status`。
 
 数据库模式和启动方式见 [MySQL 本地基础设施](docs/learning/mysql-local-infrastructure.md)；默认启动脚本使用 MySQL + Redis 完整模式，自动化测试仍可在隔离环境使用内存模式。
